@@ -26,7 +26,7 @@ ENTRYPOINT ["java", "-XX:SharedArchiveFile=app.jsa", "-XX:+ExitOnOutOfMemoryErro
 FROM runtime AS agent
 COPY --from=build /out/agent .
 # The embedding model is not needed here, and leaving it out avoids a download during the build.
-RUN SPRING_AI_MODEL_EMBEDDING=openai \
+RUN EMBEDDINGS=hosted \
     java -XX:ArchiveClassesAtExit=app.jsa -Dspring.context.exit=onRefresh -jar break-my-prod-agent.jar \
  && mkdir /cache && chown app /cache
 USER app

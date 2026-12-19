@@ -7,6 +7,10 @@ spring:
     name: break-my-prod-agent
   main:
     banner-mode: off
+  http:
+    clients:
+      connect-timeout: 10s
+      read-timeout: 60s
   # In memory by default. The compose files point these at PostgreSQL.
   datasource:
     url: ${DATABASE_URL:jdbc:h2:mem:agent;DB_CLOSE_DELAY=-1}
@@ -15,7 +19,8 @@ spring:
   ai:
     model:
       chat: openai
-      embedding: transformers
+      # transformers: runs inside the JVM. hosted: uses the API below.
+      embedding: ${EMBEDDINGS:transformers}
       image: none
       moderation: none
       audio:
@@ -82,6 +87,10 @@ agent:
     base-url: ${TRIAGE_BASE_URL:${spring.ai.openai.base-url}}
     api-key: ${TRIAGE_API_KEY:${spring.ai.openai.api-key}}
     model: ${TRIAGE_MODEL:${spring.ai.openai.chat.model}}
+  embedding:
+    base-url: ${spring.ai.openai.base-url}
+    api-key: ${spring.ai.openai.api-key}
+    model: ${EMBEDDING_MODEL:bge-m3}
   github:
     api-url: https://api.github.com
     token: ${GITHUB_TOKEN:}

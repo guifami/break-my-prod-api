@@ -8,6 +8,7 @@ import io.breakmyprod.agent.application.port.out.PullRequestGateway;
 import io.breakmyprod.agent.application.port.out.Telemetry;
 import io.breakmyprod.agent.infrastructure.adapter.in.rest.OwnerGate;
 import io.breakmyprod.agent.infrastructure.adapter.out.github.GitHubPullRequestGateway;
+import io.breakmyprod.agent.infrastructure.adapter.out.knowledge.HostedEmbeddingModel;
 import io.breakmyprod.agent.infrastructure.adapter.out.lab.HttpChaosControl;
 import io.breakmyprod.agent.infrastructure.adapter.out.lab.McpTelemetry;
 import io.breakmyprod.agent.infrastructure.adapter.out.messaging.AsyncInvestigationDispatcher;
@@ -68,6 +69,13 @@ class AdapterConfiguration {
     InvestigationDispatcher investigationDispatcher(ExecutorService investigationExecutor,
                                                     InvestigateIncidentUseCase investigation) {
         return new AsyncInvestigationDispatcher(investigationExecutor, investigation);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "spring.ai.model.embedding", havingValue = "hosted")
+    EmbeddingModel hostedEmbeddingModel(RestClient.Builder builder, AgentProperties properties) {
+        AgentProperties.Embedding embedding = properties.embedding();
+        return new HostedEmbeddingModel(builder, embedding.baseUrl(), embedding.apiKey(), embedding.model());
     }
 
     @Bean

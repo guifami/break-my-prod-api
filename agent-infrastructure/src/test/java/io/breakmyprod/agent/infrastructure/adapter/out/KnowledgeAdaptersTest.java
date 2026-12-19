@@ -17,7 +17,9 @@ import io.breakmyprod.agent.infrastructure.support.BagOfWordsEmbedding;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -54,6 +56,26 @@ class KnowledgeAdaptersTest {
 
         assertThat(keywords.search("partition", 5)).containsExactly(updated);
         assertThat(semantic.search("partition", 5)).containsExactly(updated);
+    }
+
+    @Test
+    void semanticSearchCatchesUpAfterTheEmbeddingsFail() {
+        AtomicBoolean down = new AtomicBoolean(true);
+        VectorKnowledgeBase flaky = new VectorKnowledgeBase(SimpleVectorStore.builder(new BagOfWordsEmbedding() {
+            @Override
+            public float[] embed(Document document) {
+                if (down.get()) {
+                    throw new IllegalStateException("quota exceeded");
+                }
+                return super.embed(document);
+            }
+        }).build());
+
+        flaky.index(List.of(DEADLOCK));
+        assertThat(flaky.search("threads esperam um lock", 1)).isEmpty();
+
+        down.set(false);
+        assertThat(flaky.search("threads esperam um lock", 1)).containsExactly(DEADLOCK);
     }
 
     @Test

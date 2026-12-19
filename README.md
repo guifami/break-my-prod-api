@@ -125,4 +125,4 @@ O agente também é um servidor MCP, em `/mcp`. Conecte o seu assistente e pergu
 - São quatro tipos de falha. Fora deles, a resposta correta dos agentes é dizer que não sabem.
 - Um incidente por vez: quem chega depois assiste ao que está em andamento.
 - A cota gratuita do LLM é compartilhada por todos os visitantes. Um incidente usa perto de 5 chamadas, e o Groq dava 100 por dia ao `gpt-oss-120b` em dezembro de 2026: cerca de 20 incidentes. Quando a cota acaba, as regras assumem.
-- O agente usa perto de 1,4 GB de memória, quase tudo para gerar embeddings sem depender de outro serviço.
+- O agente usa perto de 1,4 GB de memória, quase tudo para gerar embeddings sem depender de outro serviço. Com `EMBEDDINGS=hosted` e `EMBEDDING_MODEL`, eles vêm da mesma API do LLM e o agente cabe em 512 MB com `-Xmx160m`. Se ela falhar, a busca segue só por palavras.

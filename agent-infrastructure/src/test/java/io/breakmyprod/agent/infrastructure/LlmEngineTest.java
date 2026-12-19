@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.breakmyprod.agent.application.port.in.DecideRemediationUseCase;
 import io.breakmyprod.agent.application.port.in.OpenIncidentUseCase;
 import io.breakmyprod.agent.application.port.in.QueryIncidentsUseCase;
+import io.breakmyprod.agent.application.port.in.SearchKnowledgeUseCase;
 import io.breakmyprod.agent.application.port.out.AgentReply;
 import io.breakmyprod.agent.application.port.out.InvestigationBrief;
 import io.breakmyprod.agent.domain.diagnosis.Diagnosis;
@@ -20,22 +21,22 @@ import io.breakmyprod.agent.domain.incident.Incident;
 import io.breakmyprod.agent.domain.incident.IncidentStatus;
 import io.breakmyprod.agent.domain.incident.RootCause;
 import io.breakmyprod.agent.domain.incident.Scenario;
+import io.breakmyprod.agent.infrastructure.adapter.out.knowledge.HostedEmbeddingModel;
 import io.breakmyprod.agent.infrastructure.adapter.out.llm.LlmAgents;
 import io.breakmyprod.agent.infrastructure.support.FakeGitHub;
 import io.breakmyprod.agent.infrastructure.support.FakeLab;
 import io.breakmyprod.agent.infrastructure.support.FakeLlm;
 import io.breakmyprod.agent.infrastructure.support.StubHttpServer.Request;
-import io.breakmyprod.agent.infrastructure.support.TestEmbeddings;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,7 +46,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** The same application powered by a language model, down to the HTTP calls it makes. */
 @SpringBootTest(properties = {
     "DATABASE_URL=jdbc:h2:mem:llm;DB_CLOSE_DELAY=-1",
-    "spring.ai.model.embedding=none",
+    "EMBEDDINGS=hosted",
     "AGENT_ENGINE=llm",
     "LLM_API_KEY=test-key",
     "OWNER_TOKEN=owner-secret",
@@ -53,7 +54,6 @@ import tools.jackson.databind.json.JsonMapper;
     "GITHUB_REPOSITORY=owner/repo"
 })
 @AutoConfigureMockMvc
-@Import(TestEmbeddings.class)
 class LlmEngineTest {
 
     private static final FakeLab LAB = new FakeLab();
@@ -73,6 +73,12 @@ class LlmEngineTest {
 
     @Autowired
     private LlmAgents agents;
+
+    @Autowired
+    private SearchKnowledgeUseCase knowledge;
+
+    @Autowired
+    private EmbeddingModel embeddings;
 
     @Autowired
     private MockMvc http;
@@ -144,6 +150,18 @@ class LlmEngineTest {
         assertThat(incidents.timeline(opened.id(), 0)).extracting(event -> event.entry().message())
                 .anySatisfy(message -> assertThat(message).contains("(regras)"));
         assertThat(remediation.reject(opened.id()).status()).isEqualTo(IncidentStatus.REJECTED);
+    }
+
+    @Test
+    void searchesWithEmbeddingsFromTheApi() {
+        assertThat(embeddings).isInstanceOf(HostedEmbeddingModel.class);
+        assertThat(knowledge.search("deadlock entre threads", 1)).extracting(hit -> hit.document().id())
+                .containsExactly("runbook:deadlock-entre-threads");
+        assertThat(LLM.requests()).filteredOn(request -> request.path().equals("/v1/embeddings"))
+                .last().satisfies(request -> {
+                    assertThat(request.header("Authorization")).isEqualTo("Bearer test-key");
+                    assertThat(request.body()).contains("deadlock entre threads", "bge-m3");
+                });
     }
 
     @Test

@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("agent")
 public record AgentProperties(String ownerToken, List<String> allowedOrigins, Lab lab, IncidentRules incident,
-                              Llm llm, Triage triage, GitHub github) {
+                              Llm llm, Triage triage, Embedding embedding, GitHub github) {
 
     public record Lab(String url, String token) {
     }
@@ -34,6 +34,10 @@ public record AgentProperties(String ownerToken, List<String> allowedOrigins, La
 
     /** Model used for triage. Point it at the fine-tuned model to use it. */
     public record Triage(String baseUrl, String apiKey, String model) {
+    }
+
+    /** Model used when embeddings come from an API instead of running inside the JVM. */
+    public record Embedding(String baseUrl, String apiKey, String model) {
     }
 
     /** Blank token disables pull requests. */

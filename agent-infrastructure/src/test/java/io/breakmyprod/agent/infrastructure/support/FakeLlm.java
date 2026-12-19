@@ -13,6 +13,7 @@ public class FakeLlm implements AutoCloseable {
             "package io.breakmyprod.lab.shop;\n\npublic class StockTransfer {\n    // ordered locks\n}\n";
 
     private final JsonMapper json = JsonMapper.builder().build();
+    private final BagOfWordsEmbedding embeddings = new BagOfWordsEmbedding();
     private final StubHttpServer server = new StubHttpServer(this::respond);
     private volatile String triageAnswer = "The label is DEADLOCK.";
     private volatile int toolRounds = 1;
@@ -42,6 +43,9 @@ public class FakeLlm implements AutoCloseable {
         if (down) {
             return new Response(400, "{\"error\":{\"message\":\"model is gone\"}}");
         }
+        if (request.path().endsWith("/embeddings")) {
+            return embeddings(request);
+        }
         String body = request.body();
         if (body.contains("exactly one label")) {
             return message(triageAnswer);
@@ -57,6 +61,13 @@ public class FakeLlm implements AutoCloseable {
         return toolResults < toolRounds ? toolCall((int) toolResults) : message(json.writeValueAsString(Map.of(
                 "rootCause", "DEADLOCK", "component", "StockTransfer", "summary", "Locks em ordens opostas.",
                 "confidence", 0.93, "citations", List.of("[logs]", "tool:get_thread_dump"))));
+    }
+
+    /** Leaves {@code usage} out, as some APIs do. */
+    private Response embeddings(Request request) {
+        String text = json.readTree(request.body()).get("input").get(0).asString();
+        return Response.json(json.writeValueAsString(
+                Map.of("data", List.of(Map.of("index", 0, "embedding", embeddings.embed(text))))));
     }
 
     private Response message(String content) {

@@ -13,7 +13,7 @@ class PullRequestConfigurationTest {
 
     @Test
     void withoutATokenPullRequestsAreDisabled() {
-        AgentProperties properties = new AgentProperties("", List.of(), null, null, null, null,
+        AgentProperties properties = new AgentProperties("", List.of(), null, null, null, null, null,
                 new AgentProperties.GitHub("https://api.github.com", "", "", "main"));
         PullRequestGateway gateway = new AdapterConfiguration().pullRequestGateway(RestClient.builder(), properties);
         PullRequestDraft draft = new PullRequestDraft("b", "t", "b", "p", "c");
