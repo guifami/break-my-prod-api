@@ -84,6 +84,21 @@ Hexagonal, em módulos Maven. O compilador e testes com ArchUnit impedem depend�
 
 O build falha se a cobertura do JaCoCo ficar abaixo de 100% em instruções, ramos, linhas, métodos ou classes, sem exclusões.
 
+## Tecnologias
+
+| Tecnologia | Uso |
+|---|---|
+| Java 17 e Spring Boot 4 | Agentes, API e a loja que quebra |
+| Spring AI 2 | Modelos de linguagem, embeddings e MCP |
+| MCP | Os agentes leem a loja, e outros assistentes leem os agentes |
+| PostgreSQL com pgvector e Flyway | Incidentes e busca por significado |
+| Modelo em ONNX | Embeddings gerados na própria máquina |
+| LoRA, GGUF e Ollama | Triagem com um modelo pequeno treinado aqui |
+| Server-Sent Events | A investigação chega ao site enquanto acontece |
+| Micrometer e Prometheus | Métricas da loja |
+| JUnit, ArchUnit e JaCoCo | Testes, limites entre os módulos e cobertura |
+| Docker e GitHub Actions | Ambiente completo e testes a cada envio |
+
 ## Segurança
 
 - O LLM só recebe ferramentas de leitura. Injetar falhas e corrigir exige um token que ele nunca vê.
