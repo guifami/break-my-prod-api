@@ -34,6 +34,8 @@ spring:
         model: ${LLM_MODEL:openai/gpt-oss-120b}
         temperature: 0.2
         timeout: 60s
+        # Some APIs cut the answer at 256 tokens when no limit is sent, and reasoning counts too.
+        max-tokens: 4096
     embedding:
       transformer:
         cache:
@@ -87,6 +89,7 @@ agent:
     base-url: ${TRIAGE_BASE_URL:${spring.ai.openai.base-url}}
     api-key: ${TRIAGE_API_KEY:${spring.ai.openai.api-key}}
     model: ${TRIAGE_MODEL:${spring.ai.openai.chat.model}}
+    max-tokens: 1024
   embedding:
     base-url: ${spring.ai.openai.base-url}
     api-key: ${spring.ai.openai.api-key}

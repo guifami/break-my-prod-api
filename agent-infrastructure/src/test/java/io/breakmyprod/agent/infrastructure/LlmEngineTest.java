@@ -194,6 +194,18 @@ class LlmEngineTest {
         assertThat(reply.engine()).isEqualTo("fake-model");
     }
 
+    @Test
+    void everyCallSaysHowLongTheAnswerMayBe() {
+        agents.triage(DOSSIER);
+        agents.investigate(new InvestigationBrief(DOSSIER, RootCause.UNKNOWN, List.of()));
+
+        assertThat(LLM.requests()).filteredOn(request -> request.path().equals("/v1/chat/completions"))
+                .extracting(Request::body)
+                .anySatisfy(body -> assertThat(body).contains("\"max_tokens\":1024"))
+                .anySatisfy(body -> assertThat(body).contains("\"max_tokens\":4096"))
+                .allSatisfy(body -> assertThat(body).contains("\"max_tokens\":"));
+    }
+
     private void assertThePatchWasCommittedToItsOwnBranch(Incident incident) {
         Request commit = GITHUB.requests().stream().filter(call -> call.method().equals("PUT")).findFirst()
                 .orElseThrow();

@@ -68,6 +68,7 @@ class AgentTeamConfiguration {
                         .apiKey(triage.apiKey())
                         .model(triage.model())
                         .temperature(0.0)
+                        .maxTokens(triage.maxTokens())
                         .build())
                 .build();
     }

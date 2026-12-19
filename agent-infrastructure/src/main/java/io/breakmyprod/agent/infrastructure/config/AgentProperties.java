@@ -33,7 +33,7 @@ public record AgentProperties(String ownerToken, List<String> allowedOrigins, La
     }
 
     /** Model used for triage. Point it at the fine-tuned model to use it. */
-    public record Triage(String baseUrl, String apiKey, String model) {
+    public record Triage(String baseUrl, String apiKey, String model, int maxTokens) {
     }
 
     /** Model used when embeddings come from an API instead of running inside the JVM. */
