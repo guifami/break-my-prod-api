@@ -1,0 +1,8 @@
+target/
+.env
+__pycache__/
+fine-tuning/output/
+.idea/
+*.iml
+.vscode/
+.DS_Store

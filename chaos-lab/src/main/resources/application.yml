@@ -1,0 +1,28 @@
+server:
+  port: ${LAB_PORT:8081}
+
+spring:
+  application:
+    name: chaos-lab
+  main:
+    banner-mode: off
+  ai:
+    mcp:
+      server:
+        name: chaos-lab
+        version: 1.0.0
+        # Stateless: the lab may be restarted at any time and no client session is lost.
+        protocol: STATELESS
+        instructions: Read-only telemetry of an online shop that visitors are allowed to break.
+
+lab:
+  # Local default only. Production must set LAB_TOKEN.
+  token: ${LAB_TOKEN:local-lab-token}
+  max-fault-age: 15m
+  watchdog-interval: 30s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

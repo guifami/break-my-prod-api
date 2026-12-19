@@ -1,0 +1,101 @@
+name: break-my-prod
+
+services:
+  agent:
+    build:
+      context: .
+      target: agent
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+      lab:
+        condition: service_healthy
+    # Optional settings, such as the LLM key. The file does not need to exist.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: jdbc:postgresql://database:5432/agent
+      DATABASE_USER: agent
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-local-database}
+      VECTOR_STORE: pgvector
+      LAB_URL: http://lab:8081
+      LAB_TOKEN: ${LAB_TOKEN:-local-lab-token}
+    ports:
+      - "127.0.0.1:${AGENT_PORT:-8080}:8080"
+    networks: [edge, lab, data]
+    volumes:
+      - embeddings:/cache
+    mem_limit: 2g
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # Visitors break this one on purpose: no internet, no disk, little memory, and it restarts by itself.
+  lab:
+    build:
+      context: .
+      target: lab
+    restart: unless-stopped
+    environment:
+      LAB_TOKEN: ${LAB_TOKEN:-local-lab-token}
+    networks: [lab]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 200
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  database:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agent
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-local-database}
+    networks: [data]
+    volumes:
+      - database:/var/lib/postgresql/data
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "agent", "-d", "agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Optional: serves the fine-tuned triage model. Start it with --profile triage.
+  triage-model:
+    image: ollama/ollama
+    profiles: [triage]
+    restart: unless-stopped
+    networks: [edge]
+    volumes:
+      - models:/root/.ollama
+      - ./fine-tuning:/fine-tuning:ro
+    mem_limit: 2g
+
+networks:
+  edge:
+  lab:
+    internal: true
+  data:
+    internal: true
+
+volumes:
+  embeddings:
+  database:
+  models:

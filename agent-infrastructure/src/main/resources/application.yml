@@ -1,0 +1,98 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: break-my-prod-agent
+  main:
+    banner-mode: off
+  # In memory by default. The compose files point these at PostgreSQL.
+  datasource:
+    url: ${DATABASE_URL:jdbc:h2:mem:agent;DB_CLOSE_DELAY=-1}
+    username: ${DATABASE_USER:sa}
+    password: ${DATABASE_PASSWORD:}
+  ai:
+    model:
+      chat: openai
+      embedding: transformers
+      image: none
+      moderation: none
+      audio:
+        speech: none
+        transcription: none
+    # Any OpenAI-compatible API works: Groq, Ollama, llama.cpp, vLLM.
+    openai:
+      base-url: ${LLM_BASE_URL:https://api.groq.com/openai/v1}
+      api-key: ${LLM_API_KEY:not-configured}
+      chat:
+        model: ${LLM_MODEL:openai/gpt-oss-120b}
+        temperature: 0.2
+        timeout: 60s
+    embedding:
+      transformer:
+        cache:
+          directory: ${EMBEDDING_CACHE:${user.home}/.cache/break-my-prod}
+        # Multilingual, quantized, runs on CPU inside the JVM.
+        onnx:
+          model-uri: https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/resolve/main/onnx/model_quantized.onnx
+        tokenizer:
+          uri: https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/resolve/main/tokenizer.json
+    vectorstore:
+      type: ${VECTOR_STORE:simple}
+      pgvector:
+        initialize-schema: true
+        id-type: text
+        dimensions: 384
+    mcp:
+      client:
+        name: break-my-prod-agent
+        # The lab may start after the agent, so the connection is opened on first use.
+        initialized: false
+        request-timeout: 20s
+        streamable-http:
+          connections:
+            chaos-lab:
+              url: ${LAB_URL:http://localhost:8081}
+      server:
+        name: break-my-prod
+        version: 1.0.0
+        protocol: STATELESS
+        instructions: Read-only access to incidents that visitors caused and AI agents investigated.
+
+agent:
+  # rules: no key needed. llm: needs LLM_API_KEY.
+  engine: ${AGENT_ENGINE:rules}
+  owner-token: ${OWNER_TOKEN:}
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:4200}
+  lab:
+    url: ${LAB_URL:http://localhost:8081}
+    # Local default only. Production must set LAB_TOKEN.
+    token: ${LAB_TOKEN:local-lab-token}
+    sample-interval: 1s
+  incident:
+    max-idle: 5m
+    expiry-check-interval: 30s
+    max-review-rounds: 3
+    max-evidence-length: 2400
+  llm:
+    daily-tokens: ${LLM_DAILY_TOKENS:180000}
+    max-tool-calls: 4
+  triage:
+    base-url: ${TRIAGE_BASE_URL:${spring.ai.openai.base-url}}
+    api-key: ${TRIAGE_API_KEY:${spring.ai.openai.api-key}}
+    model: ${TRIAGE_MODEL:${spring.ai.openai.chat.model}}
+  github:
+    api-url: https://api.github.com
+    token: ${GITHUB_TOKEN:}
+    repository: ${GITHUB_REPOSITORY:}
+    base-branch: ${GITHUB_BASE_BRANCH:main}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}

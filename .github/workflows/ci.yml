@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Fails below 100% coverage or when a dependency breaks the architecture.
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: ./mvnw -B -ntp verify
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: "**/target/site/jacoco"
+      - name: The committed dataset is the one the generator creates
+        run: python3 fine-tuning/generate_dataset.py && git diff --exit-code fine-tuning/data
+
+  # Starts the real stack, breaks it and checks that the agents find the cause.
+  live-evaluation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --wait --wait-timeout 300
+      - run: python3 evals/evaluate.py --rounds 2 | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - if: failure()
+        run: docker compose logs
