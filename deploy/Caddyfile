@@ -1,9 +1,0 @@
-{$API_DOMAIN} {
-	encode gzip
-
-	# Metrics and health details stay inside the server.
-	@internal path /actuator /actuator/*
-	respond @internal 404
-
-	reverse_proxy agent:8080
-}
